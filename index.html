@@ -245,7 +245,7 @@ button:focus-visible, input:focus-visible + label { outline: 3px solid var(--acc
       <div class="bar" role="progressbar" aria-label="進み具合" id="q-bar-wrap" aria-valuemin="0"><i id="q-bar"></i></div>
     </div>
     <p class="streak" id="q-streak" role="status" hidden></p>
-    <p class="yomi" id="q-yomi"></p>
+    <p class="yomi" id="q-yomi" hidden></p>
     <div class="four" id="q-four"></div>
     <p class="mean" id="q-mean" hidden></p>
     <p class="tag">あいているマスの漢字を指で書こう。紙に書いてもOK。</p>
@@ -258,7 +258,8 @@ button:focus-visible, input:focus-visible + label { outline: 3px solid var(--acc
       <p class="answer-note">お手本</p>
       <div class="squares" id="model-squares" data-count="1"></div>
     </div>
-    <button class="btn ghost" id="b-hint" type="button">ヒント（ことばの意味）</button>
+    <button class="btn ghost" id="b-hint" type="button">ヒント（よみがな）</button>
+    <button class="btn ghost" id="b-hint-mean" type="button" hidden>ヒント（言葉の意味）</button>
     <button class="btn" id="b-reveal" type="button">答えを見る</button>
     <div id="q-ans" hidden class="stack">
       <div class="warn" id="q-warn" hidden></div>
@@ -637,7 +638,7 @@ function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch
 var $ = function (id) { return document.getElementById(id); };
 function each(sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); }
 
-var S = null, ST = lsGet(K_STAT) || {}, picking = false, hintKey = "";
+var S = null, ST = lsGet(K_STAT) || {}, picking = false;
 var UNL_MS = 30 * 24 * 3600 * 1000;
 function save() { lsSet(K_PROG, S); }
 function saveStats() { lsSet(K_STAT, ST); }
@@ -794,15 +795,17 @@ function render() {
   var n = streakInfo(S.hist).current;
   $("q-streak").hidden = n < 2;
   $("q-streak").textContent = n + "問連続正解！";
-  $("q-yomi").textContent = q.rd;
+  var hintStage = Number.isInteger(S.hintStage) ? S.hintStage : 0;
+  $("q-yomi").hidden = !(S.revealed || hintStage >= 1);
+  $("q-yomi").textContent = (S.revealed || hintStage >= 1) ? "よみがな：" + q.rd : "";
   $("q-four").innerHTML = chars.map(function (c, i) {
     if (i !== hole) return '<div class="sq">' + c + "</div>";
     return S.revealed ? '<div class="sq shown">' + c + "</div>" : '<div class="sq hole" aria-label="空欄"></div>';
   }).join("");
-  var hintOn = hintKey === idx + ":" + S.pos + ":" + S.round;
-  $("q-mean").hidden = !(S.revealed || hintOn);
+  $("q-mean").hidden = !(S.revealed || hintStage >= 2);
   $("q-mean").innerHTML = "<b>ことばの意味</b>" + (S.revealed ? q.m : q.m.split(ans).join("□"));
-  $("b-hint").hidden = S.revealed || hintOn;
+  $("b-hint").hidden = S.revealed || hintStage >= 1;
+  $("b-hint-mean").hidden = S.revealed || hintStage !== 1;
   $("q-warn").hidden = !q.c;
   $("q-warn").innerHTML = "<b>注意</b>" + q.c;
   setupInk();
@@ -865,7 +868,7 @@ function setupInk() {
   canvas.onpointerup = finish; canvas.onpointercancel = finish; canvas.onlostpointercapture = finish;
 }
 function reveal() { S.revealed = true; save(); render(); $("q-ans").scrollIntoView({ block: "nearest", behavior: "smooth" }); }
-function next() { picking = false; S.revealed = false; S.ink = []; save(); render(); }
+function next() { picking = false; S.revealed = false; S.hintStage = 0; S.ink = []; save(); render(); }
 function answer(correct, unlearned) {
   var idx = S.order[S.pos];
   if (unlearned) {
@@ -1011,7 +1014,8 @@ $("gr-all").onclick = function () { each('input[name="grade"]', function (el) { 
 $("gr-none").onclick = function () { each('input[name="grade"]', function (el) { el.checked = false; }); refreshStart(); };
 $("ink-clear").onclick = function () { S.ink = []; save(); setupInk(); };
 $("ink-undo").onclick = function () { S.ink.pop(); save(); setupInk(); };
-$("b-hint").onclick = function () { hintKey = S.order[S.pos] + ":" + S.pos + ":" + S.round; render(); };
+$("b-hint").onclick = function () { if (S && !S.revealed) { S.hintStage = 1; save(); render(); } };
+$("b-hint-mean").onclick = function () { if (S && !S.revealed && S.hintStage === 1) { S.hintStage = 2; save(); render(); } };
 $("b-reveal").onclick = reveal;
 $("b-ok").onclick = function () { answer(true); };
 $("b-ng").onclick = function () { picking = true; render(); };
