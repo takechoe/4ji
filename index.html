@@ -119,8 +119,6 @@ button:focus-visible, input:focus-visible + label { outline: 3px solid var(--acc
 .mean b { color: var(--accent); margin-right: .6em; }
 .warn { background: var(--ng-bg); border-radius: 12px; padding: 12px 16px; font-size: .98rem; }
 .warn b { color: var(--ng); margin-right: .6em; }
-.why { display: grid; gap: 10px; }
-.why .btn { text-align: left; font-weight: 500; }
 .chk { display: flex; gap: 10px; align-items: flex-start; font-size: .95rem; cursor: pointer; }
 .chk input { width: 1.25rem; height: 1.25rem; margin-top: .2rem; flex: none; }
 .cause { display: inline-block; font-size: .7rem; font-weight: 700; border-radius: 99px; padding: 0 8px; background: var(--card); color: var(--ng); margin-top: 4px; }
@@ -138,7 +136,6 @@ button:focus-visible, input:focus-visible + label { outline: 3px solid var(--acc
 .b-high { background: var(--ok); }
 .b-mid { background: var(--mid); }
 .b-low { background: var(--ng); }
-.b-unl { background: var(--mid); opacity: .4; }
 .b-new { background: transparent; }
 .gn { display: block; font-size: .78rem; color: var(--muted); }
 .seg label small { display: block; font-weight: 400; font-size: .75rem; color: var(--muted); }
@@ -150,12 +147,10 @@ button:focus-visible, input:focus-visible + label { outline: 3px solid var(--acc
 .lv-mid { background: var(--mid-bg); color: var(--mid); }
 .lv-low { background: var(--ng-bg); color: var(--ng); }
 .lv-new { background: var(--card); color: var(--muted); border: 1px dashed var(--guide); }
-.lv-unl { background: transparent; color: var(--mid); border: 1px solid var(--mid); }
 .gtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.2rem, 1fr)); gap: 6px; }
 .gt { border: 0; border-radius: 8px; padding: 6px 2px; text-align: center; min-width: 0; color: var(--fg); }
 .gt.lv-new { border: 1px dashed var(--guide); }
-.gt.lv-unl { border: 1px dashed var(--mid); }
-.tile.unl { background: var(--mid-bg); }
+.tile.excluded { background: var(--mid-bg); }
 .gt b { display: block; font-family: var(--font-kanji); font-size: 1.7rem; font-weight: 400; line-height: 1.25; }
 .gt small { display: block; font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .gt[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 1px; }
@@ -203,7 +198,6 @@ button:focus-visible, input:focus-visible + label { outline: 3px solid var(--acc
           <div class="seg" role="radiogroup" aria-label="出題する問題">
             <input type="radio" name="filter" id="f-all" value="all" checked><label for="f-all">全部<small id="c-all"></small></label>
             <input type="radio" name="filter" id="f-weak" value="weak"><label for="f-weak">にがてな語<small id="c-weak"></small></label>
-            <input type="radio" name="filter" id="f-unl" value="unl"><label for="f-unl">習っていない語<small id="c-unl"></small></label>
           </div>
           <h2>順番</h2>
           <div class="seg" role="radiogroup" aria-label="出題の順番">
@@ -218,7 +212,6 @@ button:focus-visible, input:focus-visible + label { outline: 3px solid var(--acc
               <option value="30">30問</option><option value="50">50問</option><option value="100">100問</option>
             </select>
           </div>
-          <label class="chk"><input type="checkbox" id="o-skipu" checked><span>習っていない語を出さない（30日間）</span></label>
         </div>
       </div>
     </section>
@@ -268,13 +261,6 @@ button:focus-visible, input:focus-visible + label { outline: 3px solid var(--acc
         <button class="btn ok" id="b-ok" type="button">○ あっていた</button>
         <button class="btn ng" id="b-ng" type="button">× まちがえた</button>
       </div>
-      <div class="why" id="why" hidden>
-        <p class="answer-note">どうして？</p>
-        <button class="btn ghost" id="w-unl" type="button">習っていない</button>
-        <button class="btn ng" id="w-miss" type="button">書きまちがえた</button>
-        <p class="note">習っていない語は、点数に入りません。</p>
-        <button class="link" id="w-back" type="button">もどる</button>
-      </div>
     </div>
     <div class="row"><button class="link" id="b-undo" type="button">ひとつ前にもどる</button></div>
   </section>
@@ -296,7 +282,7 @@ button:focus-visible, input:focus-visible + label { outline: 3px solid var(--acc
     <div id="r-unlbox" class="stack" hidden>
       <h2 id="r-unltitle"></h2>
       <div class="tiles" id="r-unltiles"></div>
-      <p class="note">点数に入っていません。習ったら、はじめの画面の「習っていない語」でためせます。</p>
+      <p class="note">以前の記録で採点対象外にした問題です。</p>
     </div>
     <button class="btn ghost" id="b-stats2" type="button">語ごとの正解率を見る</button>
     <button class="btn ghost" id="b-restart" type="button">はじめの画面へ</button>
@@ -638,8 +624,7 @@ function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch
 var $ = function (id) { return document.getElementById(id); };
 function each(sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); }
 
-var S = null, ST = lsGet(K_STAT) || {}, picking = false;
-var UNL_MS = 30 * 24 * 3600 * 1000;
+var S = null, ST = lsGet(K_STAT) || {};
 function save() { lsSet(K_PROG, S); }
 function saveStats() { lsSet(K_STAT, ST); }
 function stat(t) {
@@ -655,7 +640,6 @@ function record(i, ok) {
 }
 function level(i) {
   var s = stat(Q[i].t), n = s.r + s.w;
-  if (s.u && Date.now() - s.u < UNL_MS) return "unl";
   if (!n) return "new";
   var acc = s.r / n;
   if (acc < 0.6) return "low";
@@ -663,16 +647,13 @@ function level(i) {
   return "mid";
 }
 function lastWrong(i) { return stat(Q[i].t).h.slice(-1) === "0"; }
-function isWeak(i) { return level(i) !== "unl" && (level(i) === "low" || lastWrong(i)); }
+function isWeak(i) { return level(i) === "low" || lastWrong(i); }
 function weakKey(i) { var s = stat(Q[i].t), n = s.r + s.w; return (n ? s.r / n : 0.55) - (lastWrong(i) ? 0.01 : 0); }
-function candidates(filter, skipU, grades) {
+function candidates(filter, grades) {
   var out = [];
   for (var i = 0; i < N; i++) {
     if (grades.indexOf(Q[i].g) < 0) continue;
-    var lv = level(i);
-    if (filter === "unl") { if (stat(Q[i].t).u) out.push(i); continue; }
-    if (skipU && lv === "unl") continue;
-    if (filter === "all" || isWeak(i)) out.push(i);
+    if (filter === "all" || (filter === "weak" && isWeak(i))) out.push(i);
   }
   return out;
 }
@@ -717,22 +698,21 @@ function curOpts() {
   return {
     filter: document.querySelector('input[name="filter"]:checked').value,
     mode: document.querySelector('input[name="mode"]:checked').value,
-    limit: +$("o-limit").value, skipU: $("o-skipu").checked, grades: selGrades()
+    limit: +$("o-limit").value, grades: selGrades()
   };
 }
 function loadOpts() {
   var o = lsGet(K_OPT) || {}, want = GRADES;
-  var f = $("f-" + o.filter); if (f) f.checked = true;
+  var f = $(o.filter === "weak" ? "f-weak" : "f-all"); f.checked = true;
   var m = $("m-" + o.mode); if (m) m.checked = true;
   if (["0", "10", "20", "30", "50", "100"].indexOf(String(o.limit)) >= 0) $("o-limit").value = String(o.limit);
-  $("o-skipu").checked = o.skipU !== false;
   if (Array.isArray(o.grades) && o.grades.length) want = o.grades;
   renderGradeBoxes(want);
 }
 function refreshStart() {
-  var su = $("o-skipu").checked, gs = selGrades(), cnt = {};
-  ["all", "weak", "unl"].forEach(function (k) {
-    cnt[k] = candidates(k, su, gs).length;
+  var gs = selGrades(), cnt = {};
+  ["all", "weak"].forEach(function (k) {
+    cnt[k] = candidates(k, gs).length;
     $("c-" + k).textContent = cnt[k] + "語";
     $("f-" + k).disabled = cnt[k] === 0;
   });
@@ -774,10 +754,10 @@ function home() {
 /* 出題 */
 function start(order, round, firstCorrect, base) {
   S = { order: order, pos: 0, wrong: [], hist: [], unl: [], round: round, firstCorrect: firstCorrect, revealed: false, base: base, hole: pickHoles(order), ink: [] };
-  picking = false; save(); render();
+  save(); render();
 }
 function newGame(o) {
-  var order = candidates(o.filter, o.skipU, o.grades);
+  var order = candidates(o.filter, o.grades);
   if (o.mode === "rnd") shuffle(order);
   else if (o.mode === "weak") order.sort(function (a, b) { return weakKey(a) - weakKey(b) || a - b; });
   if (o.limit > 0) order = order.slice(0, o.limit);
@@ -818,8 +798,6 @@ function render() {
   $("q-bar-wrap").setAttribute("aria-valuemax", S.order.length);
   $("q-bar-wrap").setAttribute("aria-valuenow", S.pos);
   $("q-ans").hidden = !S.revealed;
-  $("judge").hidden = picking;
-  $("why").hidden = !picking;
   $("b-reveal").hidden = S.revealed;
   $("b-undo").disabled = S.hist.length === 0;
 }
@@ -868,18 +846,11 @@ function setupInk() {
   canvas.onpointerup = finish; canvas.onpointercancel = finish; canvas.onlostpointercapture = finish;
 }
 function reveal() { S.revealed = true; save(); render(); $("q-ans").scrollIntoView({ block: "nearest", behavior: "smooth" }); }
-function next() { picking = false; S.revealed = false; S.hintStage = 0; S.ink = []; save(); render(); }
-function answer(correct, unlearned) {
+function next() { S.revealed = false; S.hintStage = 0; S.ink = []; save(); render(); }
+function answer(correct) {
   var idx = S.order[S.pos];
-  if (unlearned) {
-    var s = stat(Q[idx].t), pu = s.u;
-    s.u = Date.now(); ST[Q[idx].t] = s; saveStats();
-    S.hist.push({ i: idx, c: false, u: true, prev: pu });
-    S.unl.push(idx);
-  } else {
-    S.hist.push({ i: idx, c: correct, prev: record(idx, correct) });
-    if (!correct) S.wrong.push(idx);
-  }
+  S.hist.push({ i: idx, c: correct, prev: record(idx, correct) });
+  if (!correct) S.wrong.push(idx);
   S.pos++;
   next();
 }
@@ -913,10 +884,10 @@ function renderResult() {
   $("r-title").textContent = S.round === 1 ? "最終結果（" + S.base + "問）" : "やり直し " + (S.round - 1) + "回目の結果";
   $("r-num").textContent = right;
   $("r-sub").textContent = counted
-    ? counted + "問中 " + right + "問 正解（" + Math.round(right / counted * 100) + "%）" + (unl ? "　習っていない" + unl + "問をのぞく" : "")
-    : "習った語は出ませんでした";
+    ? counted + "問中 " + right + "問 正解（" + Math.round(right / counted * 100) + "%）" + (unl ? "　採点対象外 " + unl + "問" : "")
+    : "採点対象の問題はありませんでした";
   $("r-tag").hidden = !(counted > 0 && S.wrong.length === 0);
-  $("r-tag").textContent = unl ? "習った語は全問正解" : "全問正解";
+  $("r-tag").textContent = unl ? "採点対象は全問正解" : "全問正解";
   $("r-first").hidden = !(S.round > 1 && S.firstCorrect !== null);
   $("r-first").textContent = "1回目の点数：" + S.firstCorrect + "点 / " + S.base + "問";
   $("r-wrongbox").hidden = !S.wrong.length;
@@ -924,16 +895,16 @@ function renderResult() {
   $("b-retry").textContent = "まちがえた" + S.wrong.length + "問だけをもう一度";
   $("r-tiles").innerHTML = S.wrong.map(function (i) { return tile(i, ""); }).join("");
   $("r-unlbox").hidden = !unl;
-  $("r-unltitle").textContent = "習っていない語（" + unl + "問）";
-  $("r-unltiles").innerHTML = S.unl.map(function (i) { return tile(i, " unl"); }).join("");
-  $("b-restart").className = (S.wrong.length || unl) ? "btn ghost" : "btn";
+  $("r-unltitle").textContent = "採点対象外の記録（" + unl + "問）";
+  $("r-unltiles").innerHTML = S.unl.map(function (i) { return tile(i, " excluded"); }).join("");
+  $("b-restart").className = S.wrong.length ? "btn ghost" : "btn";
 }
 
 /* 正解率 */
 var detailI = -1, clearArm = false, clearTimer = null, statsGrade = 0;
-var LVNAME = { new: "まだ", low: "にがて", mid: "ふつう", high: "とくい", unl: "未習" };
+var LVNAME = { new: "まだ", low: "にがて", mid: "ふつう", high: "とくい" };
 function gradeRow(g, label) {
-  var cnt = { new: 0, low: 0, mid: 0, high: 0, unl: 0 }, r = 0, w = 0, tot = 0;
+  var cnt = { new: 0, low: 0, mid: 0, high: 0 }, r = 0, w = 0, tot = 0;
   for (var i = 0; i < N; i++) {
     if (g && Q[i].g !== g) continue;
     tot++; cnt[level(i)]++;
@@ -943,20 +914,20 @@ function gradeRow(g, label) {
   var seg = function (k) { return '<i class="b-' + k + '" style="width:' + (cnt[k] / tot * 100) + '%"></i>'; };
   return '<button type="button" class="grow" data-g="' + g + '" aria-pressed="' + (g === statsGrade) + '">' +
     '<span class="gh"><b>' + label + "</b><span>" + tot + "語・" + pct + "</span></span>" +
-    '<span class="gbar" aria-hidden="true">' + ["high", "mid", "low", "unl", "new"].map(seg).join("") + "</span>" +
-    '<span class="gn">とくい ' + cnt.high + "・ふつう " + cnt.mid + "・にがて " + cnt.low + "・未習 " + cnt.unl + "・まだ " + cnt.new + "</span></button>";
+    '<span class="gbar" aria-hidden="true">' + ["high", "mid", "low", "new"].map(seg).join("") + "</span>" +
+    '<span class="gn">とくい ' + cnt.high + "・ふつう " + cnt.mid + "・にがて " + cnt.low + "・まだ " + cnt.new + "</span></button>";
 }
 function renderStats() {
   $("s-grades").innerHTML = gradeRow(0, "全部") + GRADES.map(function (g) { return gradeRow(g, "No." + range(g)); }).join("");
   var idx = [];
   for (var i = 0; i < N; i++) if (!statsGrade || Q[i].g === statsGrade) idx.push(i);
   if (document.querySelector('input[name="sort"]:checked').value === "low") {
-    var key = function (i) { var s = stat(Q[i].t); return (s.r + s.w) && level(i) !== "unl" ? weakKey(i) : 9; };
+    var key = function (i) { var s = stat(Q[i].t); return (s.r + s.w) ? weakKey(i) : 9; };
     idx.sort(function (a, b) { return key(a) - key(b) || a - b; });
   }
   $("s-grid").innerHTML = idx.map(function (k) {
     var q = Q[k], s = stat(q.t), n = s.r + s.w, lv = level(k);
-    return '<button type="button" class="gt lv-' + lv + '" data-i="' + k + '"><b>' + q.t + "</b><small>" + (lv === "unl" ? "未習" : (n ? s.r + "/" + n : "まだ")) + "</small></button>";
+    return '<button type="button" class="gt lv-' + lv + '" data-i="' + k + '"><b>' + q.t + "</b><small>" + (n ? s.r + "/" + n : "まだ") + "</small></button>";
   }).join("");
   showDetail(detailI);
   $("b-stats-clear").textContent = clearArm ? "もう一度おすと、記録がすべて消えます" : "記録を消す";
@@ -970,13 +941,8 @@ function showDetail(i) {
   var rec = s.h.split("").map(function (c) { return c === "1" ? "○" : "×"; }).join(" ");
   box.innerHTML = "<h2>" + q.t + "（" + q.rd + "）</h2><p>" + q.m + "</p>" +
     "<p>" + LVNAME[level(i)] + (n ? "：" + n + "回中 " + s.r + "回 正解" : "") + "</p>" +
-    (rec ? '<p class="note">さいごの結果（古い順）：' + rec + "</p>" : "") +
-    (s.u ? '<button type="button" class="btn ghost" id="clr-unl">習ったので、出題にもどす</button>' : "");
-  if (s.u) $("clr-unl").onclick = function () {
-    s.u = 0;
-    if (s.r + s.w === 0) delete ST[q.t]; else ST[q.t] = s;
-    saveStats(); renderStats();
-  };
+    (rec ? '<p class="note">さいごの結果（古い順）：' + rec + "</p>" : "");
+
 }
 function openStats() { detailI = -1; clearArm = false; renderStats(); show("stats"); }
 
@@ -1006,10 +972,9 @@ $("b-start").onclick = function () {
   if (prev && prev.pos < prev.order.length && !window.confirm("途中のテストを新しいテストに置きかえますか？")) return;
   lsSet(K_OPT, curOpts()); newGame(curOpts());
 };
-$("b-resume").onclick = function () { var s = loadSaved(); if (s) { S = s; picking = false; render(); } };
+$("b-resume").onclick = function () { var s = loadSaved(); if (s) { S = s; render(); } };
 each('input[name="filter"], input[name="mode"]', function (el) { el.onchange = refreshStart; });
 $("o-limit").onchange = refreshStart;
-$("o-skipu").onchange = refreshStart;
 $("gr-all").onclick = function () { each('input[name="grade"]', function (el) { el.checked = true; }); refreshStart(); };
 $("gr-none").onclick = function () { each('input[name="grade"]', function (el) { el.checked = false; }); refreshStart(); };
 $("ink-clear").onclick = function () { S.ink = []; save(); setupInk(); };
@@ -1018,10 +983,7 @@ $("b-hint").onclick = function () { if (S && !S.revealed) { S.hintStage = 1; sav
 $("b-hint-mean").onclick = function () { if (S && !S.revealed && S.hintStage === 1) { S.hintStage = 2; save(); render(); } };
 $("b-reveal").onclick = reveal;
 $("b-ok").onclick = function () { answer(true); };
-$("b-ng").onclick = function () { picking = true; render(); };
-$("w-unl").onclick = function () { answer(false, true); };
-$("w-miss").onclick = function () { answer(false); };
-$("w-back").onclick = function () { picking = false; render(); };
+$("b-ng").onclick = function () { answer(false); };
 $("b-undo").onclick = undo;
 $("b-home").onclick = home;
 $("b-restart").onclick = home;
@@ -1057,7 +1019,7 @@ $("sv-load").onclick = function () {
   var j = decode($("sv-code").value);
   if (!j) { $("sv-msg").textContent = "コードが正しくありません。全体をそのままはってください。"; return; }
   ST = j.st; saveStats();
-  if (j.s) { S = j.s; picking = false; save(); render(); }
+  if (j.s) { S = j.s; save(); render(); }
   else { home(); $("sv-msg").textContent = "記録を読みこみました。"; }
 };
 home();
