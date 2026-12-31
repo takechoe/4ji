@@ -15,13 +15,7 @@
 
 ## 収録語について
 
-300語を覚えるという目的のために選出した語です。塾や教材の指定リストではありません。
-
-- はじめの方（No.1から）には、次の資料で確認できた語を並べています。
-  - [入試の出題例を集めたページ](https://eleschool-compass.com/contents/kotoba/nyushi/deta-goku.php)
-  - [大阪府の学習教材](https://www.pref.osaka.lg.jp/documents/9099/jjwb-156-165.pdf)
-- 残りは Claude の知識と判断で選んでいます。
-- 読みと意味は、辞書との照合をしていません。
+学習用に選んだ四字熟語を300語収録しています。一部の語は[大阪府の学習教材](https://www.pref.osaka.lg.jp/documents/9099/jjwb-156-165.pdf)でも確認しています。読みと意味は、辞書との照合をしていません。
 
 語のデータは `index.html` の `DATA` に「四字熟語|読み|意味|注意」の形で入っています。
 
