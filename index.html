@@ -151,6 +151,9 @@ button:focus-visible, input:focus-visible + label { outline: 3px solid var(--acc
 .gt { border: 0; border-radius: 8px; padding: 6px 2px; text-align: center; min-width: 0; color: var(--fg); }
 .gt.lv-new { border: 1px dashed var(--guide); }
 .tile.excluded { background: var(--mid-bg); }
+.flag-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.flag-buttons .btn { width: auto; flex: 1 1 auto; min-height: 44px; padding: 8px 10px; }
+.flag-buttons .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
 .gt b { display: block; font-family: var(--font-kanji); font-size: 1.7rem; font-weight: 400; line-height: 1.25; }
 .gt small { display: block; font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .gt[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 1px; }
@@ -624,7 +627,9 @@ function save() { lsSet(K_PROG, S); }
 function saveStats() { lsSet(K_STAT, ST); }
 function stat(t) {
   var s = ST[t];
-  return (s && typeof s.r === "number" && typeof s.w === "number") ? { r: s.r, w: s.w, h: String(s.h || ""), u: s.u || 0 } : { r: 0, w: 0, h: "", u: 0 };
+  return (s && typeof s.r === "number" && typeof s.w === "number")
+    ? { r: s.r, w: s.w, h: String(s.h || ""), u: s.u || 0, f: s.f === 1 || s.f === -1 ? s.f : 0 }
+    : { r: 0, w: 0, h: "", u: 0, f: 0 };
 }
 function record(i, ok) {
   var s = stat(Q[i].t), prev = { u: s.u, h: s.h };
@@ -642,7 +647,18 @@ function level(i) {
   return "mid";
 }
 function lastWrong(i) { return stat(Q[i].t).h.slice(-1) === "0"; }
-function isWeak(i) { return level(i) === "low" || lastWrong(i); }
+function autoWeak(i) { return level(i) === "low" || lastWrong(i); }
+function isWeak(i) {
+  var f = stat(Q[i].t).f;
+  return f === 1 || (f !== -1 && autoWeak(i));
+}
+function setWeakFlag(i, flag) {
+  if (!Number.isInteger(i) || i < 0 || i >= N || ![-1, 0, 1].includes(flag)) return;
+  var t = Q[i].t, s = stat(t);
+  s.f = flag;
+  if (!s.r && !s.w && !s.u && !s.f) delete ST[t]; else ST[t] = s;
+  saveStats();
+}
 function weakKey(i) { var s = stat(Q[i].t), n = s.r + s.w; return (n ? s.r / n : 0.55) - (lastWrong(i) ? 0.01 : 0); }
 function candidates(filter, grades) {
   var out = [];
@@ -854,7 +870,7 @@ function undo() {
     if (last.c) s.r = Math.max(0, s.r - 1); else { s.w = Math.max(0, s.w - 1); S.wrong.pop(); }
     s.h = last.prev.h; s.u = last.prev.u;
   }
-  if (s.r + s.w === 0 && !s.u) delete ST[t]; else ST[t] = s;
+  if (s.r + s.w === 0 && !s.u && !s.f) delete ST[t]; else ST[t] = s;
   saveStats();
   if (S.pos >= S.order.length && S.round === 1) S.firstCorrect = null;
   S.pos--;
@@ -919,7 +935,7 @@ function renderStats() {
   }
   $("s-grid").innerHTML = idx.map(function (k) {
     var q = Q[k], s = stat(q.t), n = s.r + s.w, lv = level(k);
-    return '<button type="button" class="gt lv-' + lv + '" data-i="' + k + '"><b>' + q.t + "</b><small>" + (n ? s.r + "/" + n : "まだ") + "</small></button>";
+    return '<button type="button" class="gt lv-' + lv + '" data-i="' + k + '"><b>' + q.t + "</b><small>" + (n ? s.r + "/" + n : "まだ") + (isWeak(k) ? "・苦手" : "") + "</small></button>";
   }).join("");
   showDetail(detailI);
   $("b-stats-clear").textContent = clearArm ? "もう一度おすと、記録がすべて消えます" : "記録を消す";
@@ -931,10 +947,14 @@ function showDetail(i) {
   if (i < 0) return;
   var q = Q[i], s = stat(q.t), n = s.r + s.w;
   var rec = s.h.split("").map(function (c) { return c === "1" ? "○" : "×"; }).join(" ");
+  var flagButtons = [[0, "自動判定"], [1, "苦手にする"], [-1, "苦手から外す"]].map(function (item) {
+    return '<button type="button" class="btn ghost" data-flag="' + item[0] + '" aria-pressed="' + (s.f === item[0]) + '">' + item[1] + '</button>';
+  }).join("");
   box.innerHTML = "<h2>" + q.t + "（" + q.rd + "）</h2><p>" + q.m + "</p>" +
     "<p>" + LVNAME[level(i)] + (n ? "：" + n + "回中 " + s.r + "回 正解" : "") + "</p>" +
-    (rec ? '<p class="note">さいごの結果（古い順）：' + rec + "</p>" : "");
-
+    (rec ? '<p class="note">さいごの結果（古い順）：' + rec + "</p>" : "") +
+    '<p class="note">苦手フラグ：' + (isWeak(i) ? "苦手" : "通常") + (s.f === 0 ? "（自動判定）" : "（手動設定）") + '</p>' +
+    '<div class="flag-buttons" role="group" aria-label="苦手フラグ">' + flagButtons + '</div>';
 }
 function openStats() { detailI = -1; clearArm = false; renderStats(); show("stats"); }
 
@@ -952,7 +972,7 @@ function decode(t) {
     Q.forEach(function (q) {
       var v = o.st && o.st[q.t];
       if (v && Number.isInteger(v.r) && Number.isInteger(v.w) && v.r >= 0 && v.w >= 0)
-        st[q.t] = { r: v.r, w: v.w, h: String(v.h || "").replace(/[^01]/g, "").slice(-6), u: Number.isInteger(v.u) ? v.u : 0 };
+        st[q.t] = { r: v.r, w: v.w, h: String(v.h || "").replace(/[^01]/g, "").slice(-6), u: Number.isInteger(v.u) ? v.u : 0, f: v.f === 1 || v.f === -1 ? v.f : 0 };
     });
     return { s: o.s || null, st: st };
   } catch (e) { return null; }
@@ -987,6 +1007,15 @@ $("s-grades").onclick = function (e) { var b = e.target.closest("button[data-g]"
 $("s-grid").onclick = function (e) {
   var b = e.target.closest("button[data-i]");
   if (b) { showDetail(+b.getAttribute("data-i")); $("s-detail").scrollIntoView({ block: "nearest" }); }
+};
+$("s-detail").onclick = function (e) {
+  var b = e.target.closest("button[data-flag]");
+  if (!b || detailI < 0) return;
+  var flag = +b.getAttribute("data-flag");
+  setWeakFlag(detailI, flag);
+  renderStats();
+  var selected = $("s-detail").querySelector('[data-flag="' + flag + '"]');
+  if (selected) selected.focus();
 };
 each('input[name="sort"]', function (el) { el.onchange = renderStats; });
 $("b-stats-clear").onclick = function () {
