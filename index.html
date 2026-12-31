@@ -199,12 +199,7 @@ button:focus-visible, input:focus-visible + label { outline: 3px solid var(--acc
             <input type="radio" name="filter" id="f-all" value="all" checked><label for="f-all">全部<small id="c-all"></small></label>
             <input type="radio" name="filter" id="f-weak" value="weak"><label for="f-weak">にがてな語<small id="c-weak"></small></label>
           </div>
-          <h2>順番</h2>
-          <div class="seg" role="radiogroup" aria-label="出題の順番">
-            <input type="radio" name="mode" id="m-seq" value="seq"><label for="m-seq">番号の順</label>
-            <input type="radio" name="mode" id="m-rnd" value="rnd" checked><label for="m-rnd">ランダム</label>
-            <input type="radio" name="mode" id="m-weak" value="weak"><label for="m-weak">にがて順</label>
-          </div>
+          <p class="note">出題はランダムです。</p>
           <div class="optrow">
             <label for="o-limit">問題数</label>
             <select class="sel" id="o-limit">
@@ -697,14 +692,12 @@ function selGrades() {
 function curOpts() {
   return {
     filter: document.querySelector('input[name="filter"]:checked').value,
-    mode: document.querySelector('input[name="mode"]:checked').value,
     limit: +$("o-limit").value, grades: selGrades()
   };
 }
 function loadOpts() {
   var o = lsGet(K_OPT) || {}, want = GRADES;
   var f = $(o.filter === "weak" ? "f-weak" : "f-all"); f.checked = true;
-  var m = $("m-" + o.mode); if (m) m.checked = true;
   if (["0", "10", "20", "30", "50", "100"].indexOf(String(o.limit)) >= 0) $("o-limit").value = String(o.limit);
   if (Array.isArray(o.grades) && o.grades.length) want = o.grades;
   renderGradeBoxes(want);
@@ -758,8 +751,7 @@ function start(order, round, firstCorrect, base) {
 }
 function newGame(o) {
   var order = candidates(o.filter, o.grades);
-  if (o.mode === "rnd") shuffle(order);
-  else if (o.mode === "weak") order.sort(function (a, b) { return weakKey(a) - weakKey(b) || a - b; });
+  shuffle(order);
   if (o.limit > 0) order = order.slice(0, o.limit);
   if (order.length) start(order, 1, null, order.length);
 }
@@ -973,7 +965,7 @@ $("b-start").onclick = function () {
   lsSet(K_OPT, curOpts()); newGame(curOpts());
 };
 $("b-resume").onclick = function () { var s = loadSaved(); if (s) { S = s; render(); } };
-each('input[name="filter"], input[name="mode"]', function (el) { el.onchange = refreshStart; });
+each('input[name="filter"]', function (el) { el.onchange = refreshStart; });
 $("o-limit").onchange = refreshStart;
 $("gr-all").onclick = function () { each('input[name="grade"]', function (el) { el.checked = true; }); refreshStart(); };
 $("gr-none").onclick = function () { each('input[name="grade"]', function (el) { el.checked = false; }); refreshStart(); };
