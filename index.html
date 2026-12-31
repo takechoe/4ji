@@ -151,9 +151,8 @@ button:focus-visible, input:focus-visible + label { outline: 3px solid var(--acc
 .gt { border: 0; border-radius: 8px; padding: 6px 2px; text-align: center; min-width: 0; color: var(--fg); }
 .gt.lv-new { border: 1px dashed var(--guide); }
 .tile.excluded { background: var(--mid-bg); }
-.flag-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-.flag-buttons .btn { width: auto; flex: 1 1 auto; min-height: 44px; padding: 8px 10px; }
-.flag-buttons .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.weak-check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.weak-check input { width: 22px; height: 22px; accent-color: var(--accent); }
 .gt b { display: block; font-family: var(--font-kanji); font-size: 1.7rem; font-weight: 400; line-height: 1.25; }
 .gt small { display: block; font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .gt[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 1px; }
@@ -632,7 +631,9 @@ function stat(t) {
     : { r: 0, w: 0, h: "", u: 0, f: 0 };
 }
 function record(i, ok) {
-  var s = stat(Q[i].t), prev = { u: s.u, h: s.h };
+  var s = stat(Q[i].t), prev = { u: s.u, h: s.h, f: s.f };
+  if (!ok) s.f = 1;
+  else if (s.f === 0) s.f = isWeak(i) ? 1 : -1;
   if (ok) s.r++; else s.w++;
   s.h = (s.h + (ok ? "1" : "0")).slice(-6);
   s.u = 0; ST[Q[i].t] = s; saveStats();
@@ -869,6 +870,7 @@ function undo() {
   else {
     if (last.c) s.r = Math.max(0, s.r - 1); else { s.w = Math.max(0, s.w - 1); S.wrong.pop(); }
     s.h = last.prev.h; s.u = last.prev.u;
+    if (typeof last.prev.f === "number") s.f = last.prev.f;
   }
   if (s.r + s.w === 0 && !s.u && !s.f) delete ST[t]; else ST[t] = s;
   saveStats();
@@ -947,14 +949,11 @@ function showDetail(i) {
   if (i < 0) return;
   var q = Q[i], s = stat(q.t), n = s.r + s.w;
   var rec = s.h.split("").map(function (c) { return c === "1" ? "○" : "×"; }).join(" ");
-  var flagButtons = [[0, "自動判定"], [1, "苦手にする"], [-1, "苦手から外す"]].map(function (item) {
-    return '<button type="button" class="btn ghost" data-flag="' + item[0] + '" aria-pressed="' + (s.f === item[0]) + '">' + item[1] + '</button>';
-  }).join("");
   box.innerHTML = "<h2>" + q.t + "（" + q.rd + "）</h2><p>" + q.m + "</p>" +
     "<p>" + LVNAME[level(i)] + (n ? "：" + n + "回中 " + s.r + "回 正解" : "") + "</p>" +
     (rec ? '<p class="note">さいごの結果（古い順）：' + rec + "</p>" : "") +
-    '<p class="note">苦手フラグ：' + (isWeak(i) ? "苦手" : "通常") + (s.f === 0 ? "（自動判定）" : "（手動設定）") + '</p>' +
-    '<div class="flag-buttons" role="group" aria-label="苦手フラグ">' + flagButtons + '</div>';
+    '<label class="weak-check"><input type="checkbox" data-weak' + (isWeak(i) ? ' checked' : '') + '>苦手</label>' +
+    '<p class="note">間違えると自動でチェックが付きます。手動でも変更できます。</p>';
 }
 function openStats() { detailI = -1; clearArm = false; renderStats(); show("stats"); }
 
@@ -1008,13 +1007,11 @@ $("s-grid").onclick = function (e) {
   var b = e.target.closest("button[data-i]");
   if (b) { showDetail(+b.getAttribute("data-i")); $("s-detail").scrollIntoView({ block: "nearest" }); }
 };
-$("s-detail").onclick = function (e) {
-  var b = e.target.closest("button[data-flag]");
-  if (!b || detailI < 0) return;
-  var flag = +b.getAttribute("data-flag");
-  setWeakFlag(detailI, flag);
+$("s-detail").onchange = function (e) {
+  if (!e.target.matches("input[data-weak]") || detailI < 0) return;
+  setWeakFlag(detailI, e.target.checked ? 1 : -1);
   renderStats();
-  var selected = $("s-detail").querySelector('[data-flag="' + flag + '"]');
+  var selected = $("s-detail").querySelector('[data-weak]');
   if (selected) selected.focus();
 };
 each('input[name="sort"]', function (el) { el.onchange = renderStats; });
