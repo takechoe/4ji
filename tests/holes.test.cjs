@@ -10,8 +10,9 @@ vm.runInNewContext(script.slice(0, script.indexOf("/* 漢字ドリルと同じ�
 vm.runInNewContext(script.slice(script.indexOf("function baseHoles("), script.indexOf("function pickHoles(")), ctx);
 vm.runInNewContext(script.slice(script.indexOf("function valid("), script.indexOf("function home()")), ctx);
 test("300 unique words all have an eligible hidden character", () => {
-  assert.equal(ctx.Q.length, 300);
-  assert.equal(new Set(ctx.Q.map(q => q.t)).size, 300);
+  assert.equal(ctx.Q.length, 320);
+  assert.equal(new Set(ctx.Q.slice(0, 300).map(q => q.t)).size, 300);
+  assert.equal(ctx.Q.filter(q => q.g === 7).length, 20);
   for (const q of ctx.Q) {
     const holes = ctx.holes(q.t);
     assert.ok(holes.length, q.t);
@@ -32,4 +33,9 @@ test("old out-of-range holes cannot resume", () => {
   const s = { order: [i], wrong: [], unl: [], hist: [], pos: 0, round: 1, base: 1, hole: { [i]: h } };
   assert.equal(ctx.valid(s, true), true);
   assert.equal(ctx.valid(s), false);
+});
+
+test("worksheet has the photographed fixed blanks", () => {
+  const words = ctx.Q.filter(q => q.g === 7);
+  assert.equal(words.map(q => Array.from(q.t)[q.fixedHole]).join(""), "代小単材転葉大万束進東付無周機口秋我里業");
 });
