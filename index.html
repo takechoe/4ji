@@ -188,7 +188,7 @@ button:focus-visible, input:focus-visible + label { outline: 3px solid var(--acc
       <h2>はんい・問題数などの設定</h2>
       <div class="stack">
         <div class="panel">
-          <h2>はんい（50語ずつ）</h2>
+          <h2>はんい（50語ずつ・プリント）</h2>
           <div class="seg g" id="grade-seg" role="group" aria-label="出題するはんい"></div>
           <div class="row">
             <button class="link" id="gr-all" type="button">すべてえらぶ</button>
@@ -610,11 +610,37 @@ var Q = DATA.split("\n").map(function (l, i) {
   var p = l.split("|");
   return { t: p[0], rd: p[1], m: p[2], c: p[3] || "", g: Math.floor(i / 50) + 1 };
 });
+// プリントの第2問（写真の問題・解答に対応）。空欄位置は0始まり。
+var PRINT_DATA = `前代未聞|ぜんだいみもん|今までに聞いたこともない珍しいこと|1|チ
+大同小異|だいどうしょうい|細かい点では違うが、大体は同じであること|2|カ
+単刀直入|たんとうちょくにゅう|遠回しにせず、話の中心にふれること|0|ツ
+適材適所|てきざいてきしょ|適当な人をふさわしい所に配置すること|1|シ
+七転八倒|しちてんばっとう|とても苦しむ様子|1|オ
+枝葉末節|しようまっせつ|ものごとのあまり大切でない部分|1|サ
+針小棒大|しんしょうぼうだい|おおげさに言うこと|3|タ
+千差万別|せんさばんべつ|いろいろと違っていること|2|ア
+二束三文|にそくさんもん|数は多くても値段は非常に安いこと|1|イ
+日進月歩|にっしんげっぽ|休みなく、目に見えて進歩すること|1|ス
+馬耳東風|ばじとうふう|心にとめず、聞き流すこと|2|キ
+付和雷同|ふわらいどう|確かな考えがなく、人の意見に賛成すること|0|セ
+有名無実|ゆうめいむじつ|名ばかりで、その実質のないこと|2|ウ
+用意周到|よういしゅうとう|準備がゆきとどいていること|2|テ
+臨機応変|りんきおうへん|その場に合った適切なやり方をとること|1|ク
+異口同音|いくどうおん|全員が口をそろえて同じことを言うこと|1|ケ
+一日千秋|いちじつせんしゅう|待ち遠しいこと|3|エ
+我田引水|がでんいんすい|自分の都合のよいようにとりはからうこと|0|ソ
+五里霧中|ごりむちゅう|ものごとの事情がはっきりわからないこと|1|ト
+自業自得|じごうじとく|自分でしたことの報いを受けること|1|コ`;
+var PRINT_G = 7;
+PRINT_DATA.split("\n").forEach(function (l) {
+  var p = l.split("|");
+  Q.push({ t: p[0], rd: p[1], m: p[2], c: "", g: PRINT_G, fixedHole: +p[3], choice: p[4] });
+});
 var N = Q.length, GRADES = [];
 // 漢字ドリルの小学1〜6年、EX、追加プリントの解答に含まれる字。
 var HOLE_KANJI = new Set(Array.from("一丁七万三上下不世両並中丸主久乗九乱乳乾予争事二互五井亡交京人仁今介仏仕他付代令以仮仲件任休会伝似位低住佐体何余作使例供依価便係保信修俳俵倉個倍候借値偉停健側備傷傾働像億優元兄兆先光児党入全八公六共兵具典兼内円冊再冒写冬冷処出刀分切刊列初判別利到制刷券刻則前副割創劇力功加助努励労効勇勉動務勝勢勤勧包化北区医十千午半卒協南単博印危卵厚原厳去参友反収取受口古句叫可台史右号司各合同名后向君否含吸吹告周味呼命和品員唱商問善喜営器四回因団困囲図固国園土圧在地坂均垂型城域基埼堂報場塩境墓増壁士声売変夏夕外多夜夢大天太夫央失奈奏奥奮女好妹妻姉始委姿婦媛子字存孝季学孫宅宇守安完宗官宙定宝実客宣室宮害家容宿寄密富寒察寸寺対専射将尊尋導小少就尺尽局居届屋展属層山岐岡岩岸島崎川州巣工左巨差己巻市布希師席帯帰帳常幅幕干平年幸幹幼庁広序底店府度座庫庭康延建弁式弓引弟弱張強当形影役往径待律後徒従得復微徳心必志忘忙応忠快念怖思急性恩息悩悪悲情想意愛感態慎慣憲成我戦戸戻所手才打払扱批承技投抗折抜抵担招拝拠拡拾持指挙捕捨授採探接推提握揮援損撃操支改放政故救敗教散敬数整敵文料断新方旅族旗日旧早明易昔星映春昨昭是昼時晩普景晴暇暑暖暗暮暴曜曲更書最月有服朗望朝期木未末本札机材村束条来東松板林枚果枝枯染柱査栃栄校株根格案桜梅梨械棒森植検業極楽構様標模権横樹橋機欠次欲歌歓止正武歩歯歴死残段殺母毎毒比毛氏民気水氷永求汚池決汽沈沖河油治沿泉法波泣注泳洋洗活派流浅浮浴海消涙液深混添清済減温測港湖湯満源準滋漁演漢潔潟潮激濁火灯灰災炭点無然焼煙照熊熟熱燃燥爆父片版牛牧物特犬犯状独狭獲率玉王珍班現球理生産用田由申男町画界畑留略番異疑疲病痛発登白百的皆皇皮皿益盛盟目直相省看県真眠眼着瞬矢知短石砂研破確磁示礼社祈祖祝神票祭禁福私秋科秒秘移程税種穀積穴究空突窓立章童端競竹笑笛第筆等筋答策算管箱節範築簡米粉精糖糸系紀約紅納純紙級素細紹終組経結給統絵絶絹継続綿総緑線編練縄縦縮績繁織罪置署羊美群義羽翌習老考者耐耕耳聖聞職肉肥肩育肺胃背胸能脈脳腕腸腹臓臣臨自至興舌舎舞航船良色花芸芽若苦英茨茶草荒荷菓菜落葉著蒸蔵薬虫蚕血衆行術街衛衣表裁装裏補製複西要見規視覚覧親観角解触言計討訓記訪設許訳証評詞試詩話詳誇誌認誕語誠誤説読課調談論諸講謝識警議護谷豆豊象貝負財貧貨販責貯貴買貸費貿賀賃資賛賞賢質贈赤走起足距路踏身車軍転軽較輪輸辞農辺込迎近返迫述迷追退送逃逆途通速造連週進遅遊運過道達違遠適選遺避郡部郵郷都配酒酸釈里重野量金針鈍鉄鉱銀銅銭鋭鋼録鏡長門閉開間関閣阜阪防降限陛院除陸険陽隊階際障隣集雑離難雨雪雲電需震青静非面革音頂順預領頭頼題額顔願類風飛食飯飲飼飾養館首香馬駅験驚骨高魚鮮鳥鳴鹿麦黄黒鼻"));
 Q.forEach(function (q) { if (GRADES.indexOf(q.g) < 0) GRADES.push(q.g); });
-function range(g) { return ((g - 1) * 50 + 1) + "〜" + Math.min(g * 50, N); }
+function range(g) { if (g === PRINT_G) return "20問"; return ((g - 1) * 50 + 1) + "〜" + Math.min(g * 50, N); }
 
 /* 漢字ドリルと同じサイトで公開しても記録がまざらないように、キー名を分ける。 */
 var K_PROG = "yoji4ji-progress-v1", K_STAT = "yoji4ji-stats-v1", K_OPT = "yoji4ji-opts-v1";
@@ -693,9 +719,10 @@ function holes(t) {
   var a = Array.from(t);
   return baseHoles(t).filter(function (i) { return HOLE_KANJI.has(a[i]); });
 }
+function questionHoles(q) { return Number.isInteger(q.fixedHole) ? [q.fixedHole] : holes(q.t); }
 function pickHoles(order) {
   var h = {};
-  order.forEach(function (i) { var p = holes(Q[i].t); h[i] = p[Math.floor(Math.random() * p.length)]; });
+  order.forEach(function (i) { var p = questionHoles(Q[i]); h[i] = p[Math.floor(Math.random() * p.length)]; });
   return h;
 }
 function show(name) {
@@ -706,7 +733,7 @@ function show(name) {
 /* はじめの画面 */
 function renderGradeBoxes(want) {
   $("grade-seg").innerHTML = GRADES.map(function (g) {
-    return '<input type="checkbox" name="grade" id="gr-' + g + '" value="' + g + '"' + (want.indexOf(g) >= 0 ? " checked" : "") + '><label for="gr-' + g + '">' + g + "<small>" + range(g) + "</small></label>";
+    return '<input type="checkbox" name="grade" id="gr-' + g + '" value="' + g + '"' + (want.indexOf(g) >= 0 ? " checked" : "") + '><label for="gr-' + g + '">' + (g === PRINT_G ? "プリント" : g) + "<small>" + range(g) + "</small></label>";
   }).join("");
   each('input[name="grade"]', function (el) { el.onchange = refreshStart; });
 }
@@ -753,7 +780,7 @@ function valid(s, legacy) {
     Array.isArray(s.hist) && s.hist.every(function (h) { return h && idx(h.i); }) &&
     Number.isInteger(s.pos) && s.pos >= 0 && s.pos <= s.order.length && Number.isInteger(s.round) && Number.isInteger(s.base) &&
     !!s.hole && (legacy || s.rev === 2 || !s.order.some(function (i) { return [119, 192, 255].includes(i); })) &&
-    s.order.every(function (i) { return (legacy ? baseHoles(Q[i].t) : holes(Q[i].t)).indexOf(s.hole[i]) >= 0; });
+    s.order.every(function (i) { return (legacy ? baseHoles(Q[i].t) : questionHoles(Q[i])).indexOf(s.hole[i]) >= 0; });
 }
 function home() {
   loadOpts();
@@ -936,7 +963,7 @@ function gradeRow(g, label) {
     '<span class="gn">とくい ' + cnt.high + "・ふつう " + cnt.mid + "・にがて " + cnt.low + "・まだ " + cnt.new + "</span></button>";
 }
 function renderStats() {
-  $("s-grades").innerHTML = gradeRow(0, "全部") + GRADES.map(function (g) { return gradeRow(g, "No." + range(g)); }).join("");
+  $("s-grades").innerHTML = gradeRow(0, "全部") + GRADES.map(function (g) { return gradeRow(g, g === PRINT_G ? "プリント" : "No." + range(g)); }).join("");
   var idx = [];
   for (var i = 0; i < N; i++) if (!statsGrade || Q[i].g === statsGrade) idx.push(i);
   if (document.querySelector('input[name="sort"]:checked').value === "low") {
