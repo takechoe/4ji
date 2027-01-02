@@ -252,6 +252,8 @@ button:focus-visible, input:focus-visible + label { outline: 3px solid var(--acc
     <div id="model-answer" class="stack" hidden>
       <p class="answer-note">お手本</p>
       <div class="squares" id="model-squares" data-count="1"></div>
+      <button class="btn ghost" id="stroke-replay" type="button" hidden>書き順をもう一度</button>
+      <p id="stroke-status" role="status"></p>
     </div>
     <button class="btn ghost" id="b-hint" type="button">ヒント（よみがな）</button>
     <button class="btn ghost" id="b-hint-mean" type="button" hidden>ヒント（言葉の意味）</button>
@@ -844,7 +846,10 @@ function render() {
   setupInk();
   $("ink-tools").hidden = S.revealed;
   $("model-answer").hidden = !S.revealed;
-  $("model-squares").innerHTML = S.revealed ? '<div class="sq">' + ans + "</div>" : "";
+  $("model-squares").innerHTML = S.revealed ? '<div class="sq" id="stroke-model"></div>' : "";
+  $("stroke-replay").hidden = true;
+  $("stroke-status").textContent = "";
+  if (S.revealed) showStrokeModel(ans);
   $("q-pos").textContent = (S.pos + 1) + " / " + S.order.length;
   $("q-round").textContent = "No." + (idx + 1) + (S.round > 1 ? "・やり直し " + (S.round - 1) + "回目" : "");
   $("q-bar").style.width = (S.pos / S.order.length * 100) + "%";
@@ -875,6 +880,44 @@ function strokePaths(c) {
     var paths=Array.from(doc.querySelectorAll("path")).filter(function(p){return /-s\d+$/.test(p.id);}).sort(function(a,b){return Number(a.id.match(/-s(\d+)$/)[1])-Number(b.id.match(/-s(\d+)$/)[1]);}).map(function(p){return p.getAttribute("d");});
     if(!paths.length||paths.some(function(p){return !p;}))throw Error("書き順データがありません");return paths;
   }).catch(function(e){strokeCache.delete(c);throw e;});strokeCache.set(c,promise);return promise;
+}
+// お手本は KanjiVG の画順で一画ずつ描画する。
+var strokeModelToken = 0;
+function showStrokeModel(c) {
+  var token = ++strokeModelToken, box = $("stroke-model"), status = $("stroke-status");
+  if (!box) return;
+  box.textContent = c;
+  status.textContent = "書き順を読み込み中…";
+  strokePaths(c).then(function(paths) {
+    if (token !== strokeModelToken || !box.isConnected || !S || !S.revealed) return;
+    var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 109 109");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", c + " の書き順");
+    svg.style.cssText = "width:100%;height:100%;display:block;overflow:visible";
+    box.replaceChildren(svg);
+    var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    paths.forEach(function(d, i) {
+      var p = document.createElementNS(ns, "path");
+      p.setAttribute("d", d);
+      p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor");
+      p.setAttribute("stroke-width", "3.5"); p.setAttribute("stroke-linecap", "round");
+      p.setAttribute("stroke-linejoin", "round");
+      svg.appendChild(p);
+      var len = p.getTotalLength();
+      if (!reduced && len > 0) {
+        p.style.strokeDasharray = String(len);
+        p.animate([{strokeDashoffset: len}, {strokeDashoffset: 0}], {
+          duration: 450, delay: i * 550, fill: "both", easing: "linear"
+        });
+      }
+    });
+    status.textContent = paths.length + "画";
+    $("stroke-replay").hidden = false;
+    $("stroke-replay").onclick = function() { showStrokeModel(c); };
+  }).catch(function() {
+    if (box.isConnected) status.textContent = "書き順を取得できませんでした。";
+  });
 }
 function strokeSamples(c) {
   if(sampleCache.has(c))return sampleCache.get(c);
