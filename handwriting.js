@@ -54,3 +54,64 @@ function compareInk(ink,paths){
   for(var i=0;i<ink.length;i++){var a=sampleInk(ink[i]);if(!a.length||!paths[i])return {ok:false,message:"線を読み取れませんでした。"};var f=0,rev=0;for(var k=0;k<20;k++){var j=Math.round(k*23/19),p=paths[i][j],q=paths[i][23-j];f+=Math.hypot(a[k][0]/300-p[0],a[k][1]/300-p[1])/20;rev+=Math.hypot(a[k][0]/300-q[0],a[k][1]/300-q[1])/20;}var err=Math.min(f,rev);sum+=err;worst=Math.max(worst,err);}
   return {ok:sum/paths.length<0.23&&worst<0.38,message:"形や位置をお手本に近づけてみよう。"};
 }
+
+/* Shared stroke-order renderer. Callers own cancellation and status text. */
+function renderStrokeModel(box, paths, label, options) {
+  options = options || {};
+  var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 109 109");
+  svg.setAttribute("role", "img"); svg.setAttribute("aria-label", label);
+  svg.style.cssText = "width:100%;height:100%;display:block;grid-area:1/1;color:inherit";
+  box.replaceChildren(svg);
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var offset = options.offset || 0, duration = options.duration || 350, gap = options.gap || 100;
+  paths.forEach(function(d, i) {
+    var p = document.createElementNS(ns, "path");
+    p.setAttribute("d", d); p.setAttribute("fill", "none");
+    p.setAttribute("stroke", "currentColor"); p.setAttribute("stroke-width", "3.5");
+    p.setAttribute("stroke-linecap", "round"); p.setAttribute("stroke-linejoin", "round");
+    svg.appendChild(p);
+    if (reduced || !p.animate) return;
+    var len = p.getTotalLength();
+    if (!len) return;
+    p.style.strokeDasharray = String(len);
+    p.animate([{strokeDashoffset: String(len)}, {strokeDashoffset: "0"}], {
+      duration: duration, delay: offset + i * (duration + gap), fill: "both", easing: "linear"
+    });
+  });
+  return offset + paths.length * (duration + gap);
+}
+
+/* Bind a single pad. getStrokes returns the live array; callbacks keep app state in sync. */
+function bindInkPad(canvas, getStrokes, onStart, onFinish) {
+  var active = null, pointer = null;
+  function point(e) {
+    var r = canvas.getBoundingClientRect();
+    return [Math.max(0, Math.min(300, (e.clientX-r.left)/r.width*300)), Math.max(0, Math.min(300, (e.clientY-r.top)/r.height*300))];
+  }
+  function add(e) {
+    if (!active) return;
+    var p = point(e), last = active[active.length-1];
+    if (!last || Math.hypot(p[0]-last[0], p[1]-last[1]) > 0.5) {
+      active.push(p); drawInk(canvas, getStrokes());
+    }
+  }
+  canvas.onpointerdown = function(e) {
+    if (pointer !== null || (e.pointerType === "mouse" && e.button !== 0)) return;
+    e.preventDefault(); pointer = e.pointerId;
+    try { canvas.setPointerCapture(pointer); } catch (_) {}
+    active = [point(e)]; getStrokes().push(active);
+    if (onStart) onStart();
+    drawInk(canvas, getStrokes());
+  };
+  canvas.onpointermove = function(e) { if (e.pointerId === pointer) add(e); };
+  function finish(e, finalPoint) {
+    if (e.pointerId !== pointer) return;
+    if (finalPoint) add(e);
+    pointer = null; active = null;
+    if (onFinish) onFinish();
+  }
+  canvas.onpointerup = function(e) { finish(e, true); };
+  canvas.onpointercancel = function(e) { finish(e, false); };
+  canvas.onlostpointercapture = function(e) { finish(e, false); };
+}
