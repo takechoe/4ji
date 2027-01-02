@@ -243,7 +243,7 @@ button:focus-visible, input:focus-visible + label { outline: 3px solid var(--acc
     <p class="yomi" id="q-yomi" hidden></p>
     <div class="four" id="q-four"></div>
     <p class="mean" id="q-mean" hidden></p>
-    <p class="tag">あいているマスの漢字を指で書こう。</p>
+    <p class="tag">あいているマスの漢字を指で書こう。紙に書いてもOK。</p>
     <div class="squares" id="q-squares" data-count="1" aria-label="指で書くマス"></div>
     <div class="row" id="ink-tools">
       <button class="link" id="ink-undo" type="button">一画もどす</button>
@@ -259,11 +259,11 @@ button:focus-visible, input:focus-visible + label { outline: 3px solid var(--acc
     <button class="btn ghost" id="b-hint-mean" type="button" hidden>ヒント（言葉の意味）</button>
     <button class="btn" id="b-auto-judge" type="button">書いた字を自動判定する</button>
     <p id="auto-judge-feedback" role="status" aria-live="polite"></p>
-    <button class="btn ghost" id="b-reveal" type="button">答えを見る</button>
+    <button class="btn ghost" id="b-reveal" type="button">答えを見る（手動で丸つけ）</button>
     <button class="btn" id="b-auto-next" type="button" hidden>判定結果で次へ</button>
     <div id="q-ans" hidden class="stack">
       <div class="warn" id="q-warn" hidden></div>
-      <p class="answer-note">書いた字とお手本を見くらべよう。</p>
+      <p class="answer-note">書いた字（紙に書いた字もOK）とお手本を見くらべて、○・×をえらぼう。</p>
       <div class="judge" id="judge">
         <button class="btn ok" id="b-ok" type="button">○ あっていた</button>
         <button class="btn ng" id="b-ng" type="button">× まちがえた</button>
@@ -938,7 +938,7 @@ async function autoJudge() {
   var ink=(S.ink||[]).map(function(st){return st.map(function(p){return p.slice();});});
   var btn=$("b-auto-judge"),fb=$("auto-judge-feedback");btn.disabled=true;fb.textContent="判定中…";
   try{
-    if(!ink.length || !ink.some(function(st){return st.length;})){fb.textContent="まだ字を書いていません。";return;}
+    if(!ink.length || !ink.some(function(st){return st.length;})){fb.textContent="紙に書いた字を手動で丸つけできます。";reveal();return;}
     var paths=await strokeSamples(char);
     if(S!==game||S.pos!==pos||S.revealed)return;
     if(JSON.stringify(ink)!==JSON.stringify(S.ink||[])){fb.textContent="筆跡が変わりました。もう一度判定してください。";return;}
