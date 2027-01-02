@@ -835,8 +835,7 @@ function render() {
   $("q-yomi").textContent = (S.revealed || hintStage >= 1) ? "よみがな：" + q.rd : "";
   $("q-four").innerHTML = chars.map(function (c, i) {
     if (i !== hole) return '<div class="sq">' + c + "</div>";
-    var mark = S.revealed && typeof S.autoCorrect === "boolean" ? '<span class="ink-judge ' + (S.autoCorrect ? "ok" : "ng") + '">' + (S.autoCorrect ? "○" : "×") + "</span>" : "";
-    return S.revealed ? '<div class="sq shown">' + c + mark + "</div>" : '<div class="sq hole" aria-label="空欄"></div>';
+    return S.revealed ? '<div class="sq shown">' + c + "</div>" : '<div class="sq hole" aria-label="空欄"></div>';
   }).join("");
   $("q-mean").hidden = !(S.revealed || hintStage >= 2);
   $("q-mean").innerHTML = "<b>ことばの意味</b>" + (S.revealed ? q.m : q.m.split(ans).join("□"));
@@ -922,8 +921,16 @@ function setupInk() {
   var box = $("q-squares");
   S.ink = S.ink || [];
   box.innerHTML = '<div class="sq ink-pad"><canvas width="600" height="600" aria-label="手書きマス"></canvas></div>';
-  var canvas = box.querySelector("canvas");
+  var pad = box.querySelector(".ink-pad");
+  var canvas = pad.querySelector("canvas");
   drawInk(canvas, S.ink);
+  if (S.revealed && typeof S.autoCorrect === "boolean") {
+    var judge = document.createElement("span");
+    judge.className = "ink-judge " + (S.autoCorrect ? "ok" : "ng");
+    judge.textContent = S.autoCorrect ? "○" : "×";
+    judge.setAttribute("aria-label", S.autoCorrect ? "正解" : "不正解");
+    pad.appendChild(judge);
+  }
   if (S.revealed) return;
   var active = null, pointer = null;
   function point(e) {
