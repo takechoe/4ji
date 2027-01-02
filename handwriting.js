@@ -115,3 +115,15 @@ function bindInkPad(canvas, getStrokes, onStart, onFinish) {
   canvas.onpointercancel = function(e) { finish(e, false); };
   canvas.onlostpointercapture = function(e) { finish(e, false); };
 }
+
+/* Portable save-code envelope. App-specific validation remains in each app. */
+function encodeSaveCode(prefix, value) {
+  return prefix + btoa(JSON.stringify(value).replace(/[^\x00-\x7f]/g, function(c) {
+    return "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0");
+  }));
+}
+function decodeSaveCode(prefix, text) {
+  text = String(text).trim();
+  if (text.indexOf(prefix) !== 0) throw Error("Invalid save code");
+  return JSON.parse(atob(text.slice(prefix.length)));
+}
