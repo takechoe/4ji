@@ -1,14 +1,18 @@
 name: Drill tests
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Download source files
+        run: |
+          mkdir -p tests
+          BASE="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}"
+          for file in index.html app.css app.js tests/assets.test.js; do
+            curl -fsSL "$BASE/$file" -o "$file"
+          done
       - run: node --check app.js
       - run: node tests/assets.test.js
