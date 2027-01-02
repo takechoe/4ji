@@ -907,7 +907,7 @@ async function autoJudge() {
   var ink=(S.ink||[]).map(function(st){return st.map(function(p){return p.slice();});});
   var btn=$("b-auto-judge"),fb=$("auto-judge-feedback");btn.disabled=true;fb.textContent="判定中…";
   try{
-    if(!ink.length || !ink.some(function(st){return st.length;})){fb.textContent="紙に書いた字を手動で丸つけできます。";reveal();return;}
+    if(!ink.length || !ink.some(function(st){return st.length;})){S.autoCorrect=false;S.autoResult="× 書いていません。";S.revealed=true;save();render();$("q-ans").scrollIntoView({block:"nearest",behavior:"smooth"});return;}
     var paths=await strokeSamples(char);
     if(S!==game||S.pos!==pos||S.revealed)return;
     if(JSON.stringify(ink)!==JSON.stringify(S.ink||[])){fb.textContent="筆跡が変わりました。もう一度判定してください。";return;}
