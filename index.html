@@ -1019,13 +1019,12 @@ function openStats() { detailI = -1; clearArm = false; renderStats(); show("stat
 
 /* 保存コード */
 function encode(o) {
-  return "Y4-" + btoa(JSON.stringify(o).replace(/[^\x00-\x7f]/g, function (c) { return "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"); }));
+  return encodeSaveCode("Y4-", o);
 }
 function decode(t) {
   try {
     t = String(t).trim();
-    if (t.indexOf("Y4-") !== 0) return null;
-    var o = JSON.parse(atob(t.slice(3)));
+    var o = decodeSaveCode("Y4-", t);
     if (!o || (o.s && !valid(o.s, true))) return null;
     var st = {};
     Q.forEach(function (q) {
