@@ -84,6 +84,11 @@ button:focus-visible, input:focus-visible + label { outline: 3px solid var(--acc
 .squares { display: flex; justify-content: center; gap: 10px; }
 .squares { flex-wrap: wrap; }
 .sq.ink-pad { position: relative; overflow: hidden; }
+.sq .ink-judge { position:absolute; inset:0; display:grid; place-items:center; font:700 clamp(3rem,15vw,5rem)/1 var(--font-body); pointer-events:none; background:color-mix(in srgb,var(--card) 42%,transparent); }
+.sq .ink-judge.ok { color:var(--ok); }
+.sq .ink-judge.ng { color:var(--ng); }
+#b-auto-judge { width:100%; }
+#auto-judge-feedback { text-align:center; color:var(--muted); font-size:.95rem; }
 .ink-pad canvas { width: 100%; height: 100%; display: block; position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
 .sq {
   width: min(9rem, 38vw); aspect-ratio: 1; background-color: var(--card); border: 2px solid var(--guide); border-radius: 4px;
@@ -250,7 +255,10 @@ button:focus-visible, input:focus-visible + label { outline: 3px solid var(--acc
     </div>
     <button class="btn ghost" id="b-hint" type="button">ヒント（よみがな）</button>
     <button class="btn ghost" id="b-hint-mean" type="button" hidden>ヒント（言葉の意味）</button>
-    <button class="btn" id="b-reveal" type="button">答えを見る</button>
+    <button class="btn" id="b-auto-judge" type="button">書いた字を自動判定する</button>
+    <p id="auto-judge-feedback" role="status" aria-live="polite"></p>
+    <button class="btn ghost" id="b-reveal" type="button">答えを見る</button>
+    <button class="btn" id="b-auto-next" type="button" hidden>判定結果で次へ</button>
     <div id="q-ans" hidden class="stack">
       <div class="warn" id="q-warn" hidden></div>
       <p class="answer-note">書いた字とお手本を見くらべよう。</p>
@@ -824,7 +832,8 @@ function render() {
   $("q-yomi").textContent = (S.revealed || hintStage >= 1) ? "よみがな：" + q.rd : "";
   $("q-four").innerHTML = chars.map(function (c, i) {
     if (i !== hole) return '<div class="sq">' + c + "</div>";
-    return S.revealed ? '<div class="sq shown">' + c + "</div>" : '<div class="sq hole" aria-label="空欄"></div>';
+    var mark = S.revealed && typeof S.autoCorrect === "boolean" ? '<span class="ink-judge ' + (S.autoCorrect ? "ok" : "ng") + '">' + (S.autoCorrect ? "○" : "×") + "</span>" : "";
+    return S.revealed ? '<div class="sq shown">' + c + mark + "</div>" : '<div class="sq hole" aria-label="空欄"></div>';
   }).join("");
   $("q-mean").hidden = !(S.revealed || hintStage >= 2);
   $("q-mean").innerHTML = "<b>ことばの意味</b>" + (S.revealed ? q.m : q.m.split(ans).join("□"));
@@ -843,7 +852,58 @@ function render() {
   $("q-bar-wrap").setAttribute("aria-valuenow", S.pos);
   $("q-ans").hidden = !S.revealed;
   $("b-reveal").hidden = S.revealed;
+  $("b-auto-judge").hidden = S.revealed;
+  $("b-auto-next").hidden = !(S.revealed && typeof S.autoCorrect === "boolean");
+  $("judge").hidden = S.revealed && typeof S.autoCorrect === "boolean";
+  $("auto-judge-feedback").textContent = S.autoResult || "";
   $("b-undo").disabled = S.hist.length === 0;
+}
+function sampleInk(points) {
+  if (!points || !points.length) return [];
+  var lengths=[0], total=0;
+  for(var i=1;i<points.length;i++){total+=Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]);lengths.push(total);}
+  var out=[], j=1;
+  for(var k=0;k<20;k++){var d=total*k/19;while(j<lengths.length-1&&lengths[j]<d)j++;if(points.length===1||total===0){out.push(points[0]);continue;}var t=(d-lengths[j-1])/(lengths[j]-lengths[j-1]||1);out.push([points[j-1][0]+t*(points[j][0]-points[j-1][0]),points[j-1][1]+t*(points[j][1]-points[j-1][1])]);}
+  return out;
+}
+var strokeCache = new Map(), sampleCache = new Map();
+function strokePaths(c) {
+  if(strokeCache.has(c))return strokeCache.get(c);
+  var hex=c.codePointAt(0).toString(16).padStart(5,"0");
+  var promise=fetch("https://cdn.jsdelivr.net/gh/KanjiVG/kanjivg@r20250816/kanji/"+hex+".svg").then(function(r){if(!r.ok)throw Error("書き順データを取得できません");return r.text();}).then(function(xml){
+    var doc=new DOMParser().parseFromString(xml,"image/svg+xml");
+    var paths=Array.from(doc.querySelectorAll("path")).filter(function(p){return /-s\\d+$/.test(p.id);}).sort(function(a,b){return Number(a.id.match(/-s(\\d+)$/)[1])-Number(b.id.match(/-s(\\d+)$/)[1]);}).map(function(p){return p.getAttribute("d");});
+    if(!paths.length||paths.some(function(p){return !p;}))throw Error("書き順データがありません");return paths;
+  }).catch(function(e){strokeCache.delete(c);throw e;});strokeCache.set(c,promise);return promise;
+}
+function strokeSamples(c) {
+  if(sampleCache.has(c))return sampleCache.get(c);
+  var promise=strokePaths(c).then(function(paths){
+    var ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 109 109");svg.style.cssText="position:fixed;left:-10000px;top:-10000px;width:109px;height:109px;visibility:hidden";document.body.appendChild(svg);
+    try{return paths.map(function(d){var p=document.createElementNS(ns,"path");p.setAttribute("d",d);svg.appendChild(p);var len=p.getTotalLength(),out=[];if(!len)throw Error("invalid stroke geometry");for(var k=0;k<24;k++){var v=p.getPointAtLength(len*k/23);out.push([v.x/109,v.y/109]);}return out;});}finally{svg.remove();}
+  }).catch(function(e){sampleCache.delete(c);throw e;});sampleCache.set(c,promise);return promise;
+}
+function compareInk(ink,paths){
+  if(ink.length!==paths.length)return {ok:false,message:"画数がちがうかもしれません。"};
+  var worst=0,sum=0;
+  for(var i=0;i<ink.length;i++){var a=sampleInk(ink[i]);if(!a.length||!paths[i])return {ok:false,message:"線を読み取れませんでした。"};var f=0,rev=0;for(var k=0;k<20;k++){var j=Math.round(k*23/19),p=paths[i][j],q=paths[i][23-j];f+=Math.hypot(a[k][0]/300-p[0],a[k][1]/300-p[1])/20;rev+=Math.hypot(a[k][0]/300-q[0],a[k][1]/300-q[1])/20;}var err=Math.min(f,rev);sum+=err;worst=Math.max(worst,err);}
+  return {ok:sum/paths.length<0.23&&worst<0.38,message:"形や位置をお手本に近づけてみよう。"};
+}
+async function autoJudge() {
+  if(!S||S.revealed)return;
+  var game=S,pos=S.pos,idx=S.order[pos],char=Array.from(Q[idx].t)[S.hole[idx]];
+  var ink=(S.ink||[]).map(function(st){return st.map(function(p){return p.slice();});});
+  var btn=$("b-auto-judge"),fb=$("auto-judge-feedback");btn.disabled=true;fb.textContent="判定中…";
+  try{
+    if(!ink.length)return;
+    var paths=await strokeSamples(char);
+    if(S!==game||S.pos!==pos||S.revealed)return;
+    if(JSON.stringify(ink)!==JSON.stringify(S.ink||[])){fb.textContent="筆跡が変わりました。もう一度判定してください。";return;}
+    var result=ink.length?compareInk(ink,paths):{ok:false,message:"書いていません。"};
+    S.autoCorrect=!!result.ok;S.autoResult=result.ok?"○ 正解！":"× "+result.message;S.revealed=true;save();render();
+    $("q-ans").scrollIntoView({block:"nearest",behavior:"smooth"});
+  }catch(e){if(S===game&&S.pos===pos)fb.textContent="自動判定できませんでした："+(e&&e.message?e.message:"通信エラー");}
+  finally{btn.disabled=false;}
 }
 function drawInk(canvas, strokes) {
   var ctx = canvas.getContext("2d");
@@ -889,9 +949,10 @@ function setupInk() {
   }
   canvas.onpointerup = finish; canvas.onpointercancel = finish; canvas.onlostpointercapture = finish;
 }
-function reveal() { S.revealed = true; save(); render(); $("q-ans").scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+function reveal() { S.revealed = true; delete S.autoCorrect; delete S.autoResult; save(); render(); $("q-ans").scrollIntoView({ block: "nearest", behavior: "smooth" }); }
 function next() { S.revealed = false; S.hintStage = 0; S.ink = []; save(); render(); }
 function answer(correct) {
+  delete S.autoCorrect; delete S.autoResult;
   var idx = S.order[S.pos];
   S.hist.push({ i: idx, c: correct, prev: record(idx, correct) });
   if (!correct) S.wrong.push(idx);
@@ -1028,6 +1089,8 @@ $("ink-undo").onclick = function () { S.ink.pop(); save(); setupInk(); };
 $("b-hint").onclick = function () { if (S && !S.revealed) { S.hintStage = 1; save(); render(); } };
 $("b-hint-mean").onclick = function () { if (S && !S.revealed && S.hintStage === 1) { S.hintStage = 2; save(); render(); } };
 $("b-reveal").onclick = reveal;
+$("b-auto-judge").onclick = autoJudge;
+$("b-auto-next").onclick = function(){ if(S && S.revealed && typeof S.autoCorrect === "boolean") answer(S.autoCorrect); };
 $("b-ok").onclick = function () { answer(true); };
 $("b-ng").onclick = function () { answer(false); };
 $("b-undo").onclick = undo;
